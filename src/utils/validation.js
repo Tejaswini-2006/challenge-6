@@ -1,4 +1,4 @@
-import {
+const {
   ALLOWED_BUDGETS,
   ALLOWED_COMMUTE_MODES,
   ALLOWED_COOKING_FUELS,
@@ -7,7 +7,7 @@ import {
   ALLOWED_LANGUAGES,
   MAX_CHAT_TURNS,
   VALIDATION_LIMITS,
-} from '../config/constants.js';
+} = require('../config/constants');
 
 const HTML_ESCAPE_MAP = {
   '&': '&amp;',
@@ -17,29 +17,16 @@ const HTML_ESCAPE_MAP = {
   "'": '&#39;',
 };
 
-/**
- * Escapes HTML special characters to prevent XSS in any string context.
- * @param {string} value
- * @returns {string}
- */
-export function escapeHtml(value) {
+function escapeHtml(value) {
   if (typeof value !== 'string') return '';
   return value.replace(/[&<>"']/g, (char) => HTML_ESCAPE_MAP[char]);
 }
 
-/**
- * Strips control chars, fake delimiter tags, and excessive whitespace from user input.
- * @param {*} value
- * @param {number} maxLength
- * @returns {string}
- */
-export function sanitizeText(value, maxLength = 200) {
+function sanitizeText(value, maxLength = 200) {
   if (typeof value !== 'string') return '';
   const cleaned = value
-    // Remove ASCII control characters except standard space
     // eslint-disable-next-line no-control-regex
     .replace(/[\u0000-\u001F\u007F]/g, ' ')
-    // Neutralize prompt-injection delimiter patterns
     .replace(/<\/?USER_INPUT_JSON>/gi, '')
     .replace(/<\|.*?\|>/g, '')
     .replace(/\s+/g, ' ')
@@ -47,12 +34,7 @@ export function sanitizeText(value, maxLength = 200) {
   return cleaned.slice(0, maxLength);
 }
 
-/**
- * Validates a geocoding city/area query string.
- * @param {*} rawQuery
- * @returns {{ valid: boolean, error?: string, query?: string }}
- */
-export function validateGeocodeQuery(rawQuery) {
+function validateGeocodeQuery(rawQuery) {
   const query = sanitizeText(rawQuery, VALIDATION_LIMITS.MAX_CITY_LENGTH);
   if (query.length < VALIDATION_LIMITS.MIN_CITY_LENGTH) {
     return {
@@ -69,13 +51,7 @@ export function validateGeocodeQuery(rawQuery) {
   return { valid: true, query };
 }
 
-/**
- * Validates geographic latitude and longitude coordinates.
- * @param {*} rawLat
- * @param {*} rawLon
- * @returns {{ valid: boolean, error?: string, lat?: number, lon?: number }}
- */
-export function validateCoordinates(rawLat, rawLon) {
+function validateCoordinates(rawLat, rawLon) {
   const lat = Number(rawLat);
   const lon = Number(rawLon);
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
@@ -90,12 +66,7 @@ export function validateCoordinates(rawLat, rawLon) {
   return { valid: true, lat, lon };
 }
 
-/**
- * Validates and sanitises a personalised clean-air plan request payload.
- * @param {*} body
- * @returns {{ valid: boolean, errors: string[], data?: object }}
- */
-export function validatePlanRequest(body) {
+function validatePlanRequest(body) {
   const errors = [];
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { valid: false, errors: ['Request body must be a JSON object.'] };
@@ -195,12 +166,7 @@ export function validatePlanRequest(body) {
   };
 }
 
-/**
- * Validates and sanitises a follow-up chat request, enforcing max 6 turns of history.
- * @param {*} body
- * @returns {{ valid: boolean, errors: string[], data?: object }}
- */
-export function validateChatRequest(body) {
+function validateChatRequest(body) {
   const errors = [];
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     return { valid: false, errors: ['Request body must be a JSON object.'] };
@@ -228,7 +194,6 @@ export function validateChatRequest(body) {
     : ['adults'];
 
   const rawHistory = Array.isArray(body.history) ? body.history : [];
-  // Keep at most the last 6 turns (up to 12 messages: 6 user + 6 assistant)
   const maxMessages = MAX_CHAT_TURNS * 2;
   const sanitizedHistory = rawHistory
     .slice(-maxMessages)
@@ -271,3 +236,12 @@ export function validateChatRequest(body) {
     },
   };
 }
+
+module.exports = {
+  escapeHtml,
+  sanitizeText,
+  validateGeocodeQuery,
+  validateCoordinates,
+  validatePlanRequest,
+  validateChatRequest,
+};

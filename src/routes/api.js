@@ -1,6 +1,6 @@
-import express from 'express';
-import rateLimit from 'express-rate-limit';
-import {
+const express = require('express');
+const rateLimit = require('express-rate-limit');
+const {
   ALLOWED_BUDGETS,
   ALLOWED_COMMUTE_MODES,
   ALLOWED_COOKING_FUELS,
@@ -10,24 +10,19 @@ import {
   AQI_CATEGORIES,
   MAX_CHAT_TURNS,
   SIMULATOR_ACTIONS,
-} from '../config/constants.js';
-import { evaluateAqiStatus } from '../services/aqiService.js';
-import { generateCleanAirPlan, generateFollowUpReply } from '../services/geminiService.js';
-import { calculateExposureImpact } from '../services/impactService.js';
-import { fetchLiveAqi, searchLocations } from '../services/openMeteoService.js';
-import {
+} = require('../config/constants');
+const { evaluateAqiStatus } = require('../services/aqiService');
+const { generateCleanAirPlan, generateFollowUpReply } = require('../services/geminiService');
+const { calculateExposureImpact } = require('../services/impactService');
+const { fetchLiveAqi, searchLocations } = require('../services/openMeteoService');
+const {
   validateChatRequest,
   validateCoordinates,
   validateGeocodeQuery,
   validatePlanRequest,
-} from '../utils/validation.js';
+} = require('../utils/validation');
 
-/**
- * Creates the Express API router with optional service overrides for testing.
- * @param {object} [deps={}]
- * @returns {express.Router}
- */
-export function createApiRouter(deps = {}) {
+function createApiRouter(deps = {}) {
   const router = express.Router();
 
   const geocodeFn = deps.searchLocations || searchLocations;
@@ -40,6 +35,7 @@ export function createApiRouter(deps = {}) {
     max: Math.max(5, Math.min(30, Number(process.env.RATE_LIMIT_MAX_REQUESTS) || 15)),
     standardHeaders: true,
     legacyHeaders: false,
+    validate: { xForwardedForHeader: false },
     message: {
       error: 'Too many AI requests right now. Please wait a minute and try again.',
     },
@@ -170,3 +166,5 @@ export function createApiRouter(deps = {}) {
 
   return router;
 }
+
+module.exports = { createApiRouter };

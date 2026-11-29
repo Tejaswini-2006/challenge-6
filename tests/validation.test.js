@@ -1,11 +1,11 @@
-import {
+const {
   escapeHtml,
   sanitizeText,
   validateChatRequest,
   validateCoordinates,
   validateGeocodeQuery,
   validatePlanRequest,
-} from '../src/utils/validation.js';
+} = require('../src/utils/validation');
 
 describe('Input validation and sanitisation', () => {
   test('escapeHtml escapes HTML special characters to prevent XSS', () => {

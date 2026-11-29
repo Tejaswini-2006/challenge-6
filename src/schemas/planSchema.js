@@ -1,4 +1,4 @@
-import Ajv from 'ajv';
+const Ajv = require('ajv');
 
 const ajv = new Ajv({ allErrors: true, strict: false });
 
@@ -47,10 +47,7 @@ function makeRecommendationSchema(extraProperties = {}, extraRequired = []) {
   };
 }
 
-/**
- * Gemini API compatible responseSchema (OpenAPI 3.0 subset, no additionalProperties).
- */
-export const GEMINI_RESPONSE_SCHEMA = {
+const GEMINI_RESPONSE_SCHEMA = {
   type: 'object',
   properties: {
     is_refusal: { type: 'boolean' },
@@ -156,10 +153,7 @@ function makeStrictRecommendationSchema(extraProperties = {}, extraRequired = []
   };
 }
 
-/**
- * Strict JSON Schema Draft-07 used by Ajv on the server before returning any AI output.
- */
-export const PLAN_AJV_SCHEMA = {
+const PLAN_AJV_SCHEMA = {
   type: 'object',
   additionalProperties: false,
   properties: {
@@ -250,13 +244,7 @@ export const PLAN_AJV_SCHEMA = {
 
 const validateCompiled = ajv.compile(PLAN_AJV_SCHEMA);
 
-/**
- * Validates parsed Gemini JSON output against the strict server schema.
- * Also enforces non-empty recommendation lists when `is_refusal` is false.
- * @param {*} payload
- * @returns {{ valid: boolean, errors: string[] }}
- */
-export function validatePlanOutput(payload) {
+function validatePlanOutput(payload) {
   const valid = validateCompiled(payload);
   if (!valid) {
     const errors = (validateCompiled.errors || []).map(
@@ -294,3 +282,9 @@ export function validatePlanOutput(payload) {
     errors: contentErrors,
   };
 }
+
+module.exports = {
+  GEMINI_RESPONSE_SCHEMA,
+  PLAN_AJV_SCHEMA,
+  validatePlanOutput,
+};

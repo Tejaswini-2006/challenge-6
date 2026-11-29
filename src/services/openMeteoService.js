@@ -1,23 +1,17 @@
-import {
+const {
   DEFAULT_CACHE_TTL_MS,
   OPEN_METEO_AQI_URL,
   OPEN_METEO_GEOCODE_URL,
-} from '../config/constants.js';
-import { TtlCache } from '../utils/cache.js';
-import { fetchWithRetry } from '../utils/httpClient.js';
-import { categorizeAqi } from './aqiService.js';
+} = require('../config/constants');
+const { TtlCache } = require('../utils/cache');
+const { fetchWithRetry } = require('../utils/httpClient');
+const { categorizeAqi } = require('./aqiService');
 
 const defaultCacheTtl = Number(process.env.CACHE_TTL_MS) || DEFAULT_CACHE_TTL_MS;
 const defaultGeocodeCache = new TtlCache(defaultCacheTtl);
 const defaultAqiCache = new TtlCache(defaultCacheTtl);
 
-/**
- * Searches Open-Meteo geocoding API for matching cities/areas, prioritizing Indian locations.
- * @param {string} query
- * @param {object} [deps={}]
- * @returns {Promise<{ results: Array<object>, cached: boolean }>}
- */
-export async function searchLocations(query, deps = {}) {
+async function searchLocations(query, deps = {}) {
   const { fetchFn = fetch, cache = defaultGeocodeCache } = deps;
   const normalizedKey = `geo:${query.toLowerCase()}`;
   const cached = cache.get(normalizedKey);
@@ -50,7 +44,6 @@ export async function searchLocations(query, deps = {}) {
     displayName: [item.name, item.admin1, item.country].filter(Boolean).join(', '),
   }));
 
-  // Prioritize Indian locations first while keeping relative relevance order
   mapped.sort((a, b) => {
     const aIsIn = a.countryCode === 'IN' ? 0 : 1;
     const bIsIn = b.countryCode === 'IN' ? 0 : 1;
@@ -62,15 +55,7 @@ export async function searchLocations(query, deps = {}) {
   return { results: finalResults, cached: false };
 }
 
-/**
- * Fetches live AQI, PM2.5, and PM10 from Open-Meteo Air Quality API with 15-min caching.
- * Returns a structured fallback signal if the API is unreachable or returns invalid readings.
- * @param {number} latitude
- * @param {number} longitude
- * @param {object} [deps={}]
- * @returns {Promise<object>}
- */
-export async function fetchLiveAqi(latitude, longitude, deps = {}) {
+async function fetchLiveAqi(latitude, longitude, deps = {}) {
   const { fetchFn = fetch, cache = defaultAqiCache } = deps;
   const roundedLat = Math.round(latitude * 100) / 100;
   const roundedLon = Math.round(longitude * 100) / 100;
@@ -145,3 +130,8 @@ export async function fetchLiveAqi(latitude, longitude, deps = {}) {
     };
   }
 }
+
+module.exports = {
+  searchLocations,
+  fetchLiveAqi,
+};

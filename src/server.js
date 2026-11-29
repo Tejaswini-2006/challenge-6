@@ -1,15 +1,12 @@
-import 'dotenv/config';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import cors from 'cors';
-import express from 'express';
-import rateLimit from 'express-rate-limit';
-import helmet from 'helmet';
-import { DEFAULT_PORT } from './config/constants.js';
-import { createApiRouter } from './routes/api.js';
+require('dotenv').config();
+const path = require('node:path');
+const cors = require('cors');
+const express = require('express');
+const rateLimit = require('express-rate-limit');
+const helmet = require('helmet');
+const { DEFAULT_PORT } = require('./config/constants');
+const { createApiRouter } = require('./routes/api');
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
 
 /**
@@ -17,7 +14,7 @@ const PUBLIC_DIR = path.resolve(__dirname, '../public');
  * @param {object} [apiDeps={}] - Optional dependency overrides for tests
  * @returns {express.Express}
  */
-export function createApp(apiDeps = {}) {
+function createApp(apiDeps = {}) {
   const app = express();
 
   app.set('trust proxy', 1);
@@ -70,6 +67,7 @@ export function createApp(apiDeps = {}) {
     max: Number(process.env.RATE_LIMIT_MAX_REQUESTS) || 60,
     standardHeaders: true,
     legacyHeaders: false,
+    validate: { xForwardedForHeader: false },
     message: { error: 'Rate limit exceeded. Please wait briefly before retrying.' },
   });
 
@@ -94,7 +92,7 @@ export function createApp(apiDeps = {}) {
     res.status(404).json({ error: 'API endpoint not found.' });
   });
 
-  // Centralised error handler (no stack traces leaked to client)
+  // Centralised error handler (returns clean JSON errors, never leaks stack traces)
   app.use((err, _req, res, _next) => {
     const status = err.statusCode || 500;
     const message =
@@ -112,13 +110,14 @@ export function createApp(apiDeps = {}) {
   return app;
 }
 
-const isDirectExecution =
-  process.argv[1] && path.resolve(process.argv[1]) === path.resolve(__filename);
+const app = createApp();
+app.createApp = createApp;
 
-if (isDirectExecution) {
+if (!process.env.VERCEL && require.main === module) {
   const port = Number(process.env.PORT) || DEFAULT_PORT;
-  const app = createApp();
   app.listen(port, () => {
     console.info(`CleanBreath Companion listening on http://localhost:${port}`);
   });
 }
+
+module.exports = app;

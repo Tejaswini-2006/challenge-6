@@ -1,5 +1,5 @@
-import { categorizeAqi, evaluateAqiStatus } from '../src/services/aqiService.js';
-import { calculateExposureImpact, estimatePm25FromAqi } from '../src/services/impactService.js';
+const { categorizeAqi, evaluateAqiStatus } = require('../src/services/aqiService');
+const { calculateExposureImpact, estimatePm25FromAqi } = require('../src/services/impactService');
 
 describe('AQI categorisation and Safe Mode', () => {
   test('categorizeAqi maps all 6 bands accurately from Good to Hazardous', () => {
@@ -41,7 +41,6 @@ describe('Impact-score simulator formula', () => {
       activeActions: ['wear_n95_mask', 'switch_to_metro'],
       outdoorHours: 2,
     });
-    // 1 - (1 - 0.30) * (1 - 0.20) = 1 - 0.56 = 0.44 => 44%
     expect(reduced.totalReductionPercent).toBe(44);
     expect(reduced.projectedEffectivePm25).toBeLessThan(reduced.baselineEffectivePm25);
   });

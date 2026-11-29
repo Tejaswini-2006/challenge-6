@@ -1,7 +1,8 @@
-import { validatePlanOutput } from '../src/schemas/planSchema.js';
-import { generateCleanAirPlan } from '../src/services/geminiService.js';
-import { fetchLiveAqi } from '../src/services/openMeteoService.js';
-import { TtlCache } from '../src/utils/cache.js';
+const { validatePlanOutput } = require('../src/schemas/planSchema');
+const { generateCleanAirPlan } = require('../src/services/geminiService');
+const { fetchLiveAqi } = require('../src/services/openMeteoService');
+const { TtlCache } = require('../src/utils/cache');
+const app = require('../src/server');
 
 function createValidPlanFixture() {
   const explainer = {
@@ -71,7 +72,38 @@ function createValidPlanFixture() {
   };
 }
 
-describe('JSON schema validation and API failure fallbacks', () => {
+describe('JSON schema validation, API fallbacks, and serverless export', () => {
+  test('server exports Express app instance without binding a port on import', () => {
+    expect(typeof app).toBe('function');
+    expect(typeof app.createApp).toBe('function');
+  });
+
+  test('generateCleanAirPlan throws 503 error instead of crashing when GEMINI_API_KEY is missing', async () => {
+    const profile = {
+      city: 'Delhi',
+      aqi: 200,
+      pm25: 120,
+      pm10: 200,
+      householdMembers: ['adults'],
+      commuteMode: 'metro_rail',
+      cookingFuel: 'lpg',
+      homeType: 'flat_apartment',
+      budget: 'low',
+      language: 'en',
+      notes: '',
+    };
+    const aqiStatus = {
+      aqi: 200,
+      category: { label: 'Unhealthy' },
+      safeMode: false,
+      vulnerablePresent: false,
+    };
+
+    await expect(generateCleanAirPlan(profile, aqiStatus, { apiKey: '' })).rejects.toMatchObject({
+      statusCode: 503,
+    });
+  });
+
   test('validatePlanOutput accepts complete schema-compliant plan', () => {
     const plan = createValidPlanFixture();
     const res = validatePlanOutput(plan);

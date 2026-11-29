@@ -1,9 +1,9 @@
-import { DEFAULT_CACHE_TTL_MS, MAX_CACHE_ENTRIES } from '../config/constants.js';
+const { DEFAULT_CACHE_TTL_MS, MAX_CACHE_ENTRIES } = require('../config/constants');
 
 /**
  * Simple bounded in-memory TTL cache for external API responses (geocoding & AQI).
  */
-export class TtlCache {
+class TtlCache {
   /**
    * @param {number} [ttlMs=DEFAULT_CACHE_TTL_MS] - Time-to-live in milliseconds.
    * @param {number} [maxEntries=MAX_CACHE_ENTRIES] - Maximum cached keys before evicting oldest.
@@ -14,11 +14,6 @@ export class TtlCache {
     this.store = new Map();
   }
 
-  /**
-   * Retrieve a cached value if present and not expired.
-   * @param {string} key
-   * @returns {*|null}
-   */
   get(key) {
     const entry = this.store.get(key);
     if (!entry) return null;
@@ -29,12 +24,6 @@ export class TtlCache {
     return entry.value;
   }
 
-  /**
-   * Store a value with configured TTL.
-   * @param {string} key
-   * @param {*} value
-   * @param {number} [customTtlMs]
-   */
   set(key, value, customTtlMs) {
     if (this.store.has(key)) {
       this.store.delete(key);
@@ -52,26 +41,17 @@ export class TtlCache {
     });
   }
 
-  /**
-   * Delete a single key.
-   * @param {string} key
-   */
   delete(key) {
     this.store.delete(key);
   }
 
-  /**
-   * Clear all cached entries.
-   */
   clear() {
     this.store.clear();
   }
 
-  /**
-   * Current number of stored entries.
-   * @returns {number}
-   */
   get size() {
     return this.store.size;
   }
 }
+
+module.exports = { TtlCache };

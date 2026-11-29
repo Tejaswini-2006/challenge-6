@@ -3,11 +3,10 @@
   "version": "1.0.0",
   "description": "GenAI assistant helping families and communities navigate severe winter smog and urban air pollution in India.",
   "main": "src/server.js",
-  "type": "module",
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
-    "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
+    "test": "jest",
     "lint": "eslint src public/js tests",
     "format": "prettier --write \"src/**/*.js\" \"public/**/*.{html,css,js}\" \"tests/**/*.js\"",
     "format:check": "prettier --check \"src/**/*.js\" \"public/**/*.{html,css,js}\" \"tests/**/*.js\""

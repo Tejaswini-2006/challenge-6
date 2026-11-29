@@ -1,36 +1,29 @@
-export const DEFAULT_PORT = 8080;
-export const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
-export const FALLBACK_GEMINI_MODEL = 'gemini-3.1-flash-lite';
-export const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+const DEFAULT_PORT = 8080;
+const DEFAULT_GEMINI_MODEL = 'gemini-2.5-flash';
+const FALLBACK_GEMINI_MODEL = 'gemini-3.1-flash-lite';
+const GEMINI_API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
 
-export const OPEN_METEO_GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search';
-export const OPEN_METEO_AQI_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
+const OPEN_METEO_GEOCODE_URL = 'https://geocoding-api.open-meteo.com/v1/search';
+const OPEN_METEO_AQI_URL = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 
-export const API_TIMEOUT_MS = 18000;
-export const GEMINI_TIMEOUT_MS = 45000;
-export const MAX_RETRIES = 2;
-export const RETRY_BASE_DELAY_MS = 600;
+const API_TIMEOUT_MS = 18000;
+const GEMINI_TIMEOUT_MS = 45000;
+const MAX_RETRIES = 2;
+const RETRY_BASE_DELAY_MS = 600;
 
-export const DEFAULT_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
-export const MAX_CACHE_ENTRIES = 500;
-export const MAX_CHAT_TURNS = 6; // Keep last 6 conversation turns
+const DEFAULT_CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
+const MAX_CACHE_ENTRIES = 500;
+const MAX_CHAT_TURNS = 6; // Keep last 6 conversation turns
 
-export const SAFE_MODE_AQI_THRESHOLD = 300;
+const SAFE_MODE_AQI_THRESHOLD = 300;
 
-export const ALLOWED_LANGUAGES = ['en', 'hi', 'mr'];
+const ALLOWED_LANGUAGES = ['en', 'hi', 'mr'];
 
-export const ALLOWED_HOUSEHOLD_MEMBERS = [
-  'adults',
-  'kids',
-  'elderly',
-  'asthma_prone',
-  'pets',
-  'pregnant',
-];
+const ALLOWED_HOUSEHOLD_MEMBERS = ['adults', 'kids', 'elderly', 'asthma_prone', 'pets', 'pregnant'];
 
-export const VULNERABLE_MEMBERS = ['kids', 'elderly', 'asthma_prone', 'pregnant'];
+const VULNERABLE_MEMBERS = ['kids', 'elderly', 'asthma_prone', 'pregnant'];
 
-export const ALLOWED_COMMUTE_MODES = [
+const ALLOWED_COMMUTE_MODES = [
   'walking',
   'cycling',
   'two_wheeler',
@@ -40,7 +33,7 @@ export const ALLOWED_COMMUTE_MODES = [
   'work_from_home',
 ];
 
-export const ALLOWED_COOKING_FUELS = [
+const ALLOWED_COOKING_FUELS = [
   'lpg',
   'piped_gas',
   'electric_induction',
@@ -48,11 +41,11 @@ export const ALLOWED_COOKING_FUELS = [
   'mixed',
 ];
 
-export const ALLOWED_HOME_TYPES = ['flat_apartment', 'independent_house', 'semi_open_ventilated'];
+const ALLOWED_HOME_TYPES = ['flat_apartment', 'independent_house', 'semi_open_ventilated'];
 
-export const ALLOWED_BUDGETS = ['low', 'medium', 'high'];
+const ALLOWED_BUDGETS = ['low', 'medium', 'high'];
 
-export const VALIDATION_LIMITS = {
+const VALIDATION_LIMITS = {
   MAX_CITY_LENGTH: 100,
   MIN_CITY_LENGTH: 2,
   MAX_NOTES_LENGTH: 300,
@@ -69,9 +62,8 @@ export const VALIDATION_LIMITS = {
 
 /**
  * Standard 6-tier AQI scale matching "Good" through "Hazardous".
- * Used consistently across backend categorisation and frontend rendering.
  */
-export const AQI_CATEGORIES = [
+const AQI_CATEGORIES = [
   {
     key: 'good',
     label: 'Good',
@@ -133,10 +125,8 @@ export const AQI_CATEGORIES = [
 
 /**
  * Transparent, documented parameters for the What-If daily exposure simulator.
- * Each toggle represents an approximate fractional reduction in daily personal PM2.5 intake.
- * Combined multiplicatively so total reduction stays realistic (capped at 90%).
  */
-export const SIMULATOR_ACTIONS = {
+const SIMULATOR_ACTIONS = {
   wear_n95_mask: {
     id: 'wear_n95_mask',
     reductionFraction: 0.3,
@@ -175,5 +165,34 @@ export const SIMULATOR_ACTIONS = {
   },
 };
 
-export const MAX_SIMULATOR_REDUCTION = 0.9;
-export const INDOOR_INFILTRATION_FACTOR = 0.65;
+const MAX_SIMULATOR_REDUCTION = 0.9;
+const INDOOR_INFILTRATION_FACTOR = 0.65;
+
+module.exports = {
+  DEFAULT_PORT,
+  DEFAULT_GEMINI_MODEL,
+  FALLBACK_GEMINI_MODEL,
+  GEMINI_API_BASE,
+  OPEN_METEO_GEOCODE_URL,
+  OPEN_METEO_AQI_URL,
+  API_TIMEOUT_MS,
+  GEMINI_TIMEOUT_MS,
+  MAX_RETRIES,
+  RETRY_BASE_DELAY_MS,
+  DEFAULT_CACHE_TTL_MS,
+  MAX_CACHE_ENTRIES,
+  MAX_CHAT_TURNS,
+  SAFE_MODE_AQI_THRESHOLD,
+  ALLOWED_LANGUAGES,
+  ALLOWED_HOUSEHOLD_MEMBERS,
+  VULNERABLE_MEMBERS,
+  ALLOWED_COMMUTE_MODES,
+  ALLOWED_COOKING_FUELS,
+  ALLOWED_HOME_TYPES,
+  ALLOWED_BUDGETS,
+  VALIDATION_LIMITS,
+  AQI_CATEGORIES,
+  SIMULATOR_ACTIONS,
+  MAX_SIMULATOR_REDUCTION,
+  INDOOR_INFILTRATION_FACTOR,
+};

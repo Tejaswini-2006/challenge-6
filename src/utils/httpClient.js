@@ -1,4 +1,4 @@
-import { API_TIMEOUT_MS, MAX_RETRIES, RETRY_BASE_DELAY_MS } from '../config/constants.js';
+const { API_TIMEOUT_MS, MAX_RETRIES, RETRY_BASE_DELAY_MS } = require('../config/constants');
 
 const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
 
@@ -8,16 +8,8 @@ function sleep(ms) {
 
 /**
  * Performs an HTTP fetch with AbortController timeout and exponential backoff retries.
- * @param {string} url
- * @param {RequestInit} [options={}]
- * @param {object} [config={}]
- * @param {number} [config.timeoutMs=API_TIMEOUT_MS]
- * @param {number} [config.maxRetries=MAX_RETRIES]
- * @param {number} [config.baseDelayMs=RETRY_BASE_DELAY_MS]
- * @param {typeof fetch} [config.fetchFn=fetch]
- * @returns {Promise<Response>}
  */
-export async function fetchWithRetry(url, options = {}, config = {}) {
+async function fetchWithRetry(url, options = {}, config = {}) {
   const {
     timeoutMs = API_TIMEOUT_MS,
     maxRetries = MAX_RETRIES,
@@ -58,3 +50,5 @@ export async function fetchWithRetry(url, options = {}, config = {}) {
 
   throw lastError || new Error('Upstream request failed');
 }
+
+module.exports = { fetchWithRetry };

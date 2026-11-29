@@ -1,15 +1,10 @@
-import {
+const {
   AQI_CATEGORIES,
   SAFE_MODE_AQI_THRESHOLD,
   VULNERABLE_MEMBERS,
-} from '../config/constants.js';
+} = require('../config/constants');
 
-/**
- * Maps a numeric AQI value to its standardised category (Good to Hazardous).
- * @param {number} aqiValue
- * @returns {{ key: string, label: string, min: number, max: number, icon: string, colorToken: string, meaning: string }}
- */
-export function categorizeAqi(aqiValue) {
+function categorizeAqi(aqiValue) {
   const numericAqi = Number(aqiValue);
   if (!Number.isFinite(numericAqi) || numericAqi < 0) {
     return AQI_CATEGORIES[0];
@@ -19,19 +14,7 @@ export function categorizeAqi(aqiValue) {
   return found || AQI_CATEGORIES[AQI_CATEGORIES.length - 1];
 }
 
-/**
- * Evaluates full AQI status including Safe Mode triggers (AQI > 300 or vulnerable household members).
- * @param {number} aqiValue
- * @param {string[]} [householdMembers=[]]
- * @returns {{
- *   aqi: number,
- *   category: object,
- *   safeMode: boolean,
- *   vulnerablePresent: boolean,
- *   safeModeReasons: string[]
- * }}
- */
-export function evaluateAqiStatus(aqiValue, householdMembers = []) {
+function evaluateAqiStatus(aqiValue, householdMembers = []) {
   const aqi = Math.max(0, Math.round(Number(aqiValue) || 0));
   const category = categorizeAqi(aqi);
   const vulnerablePresent = Array.isArray(householdMembers)
@@ -58,3 +41,8 @@ export function evaluateAqiStatus(aqiValue, householdMembers = []) {
     safeModeReasons,
   };
 }
+
+module.exports = {
+  categorizeAqi,
+  evaluateAqiStatus,
+};

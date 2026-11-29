@@ -1,22 +1,30 @@
-import {
+const {
   DEFAULT_GEMINI_MODEL,
   FALLBACK_GEMINI_MODEL,
   GEMINI_API_BASE,
   GEMINI_TIMEOUT_MS,
-} from '../config/constants.js';
-import {
+} = require('../config/constants');
+const {
   buildChatContents,
   buildPlanUserPrompt,
   getChatSystemPrompt,
   getPlanSystemPrompt,
-} from '../prompts/promptBuilder.js';
-import { GEMINI_RESPONSE_SCHEMA, validatePlanOutput } from '../schemas/planSchema.js';
-import { fetchWithRetry } from '../utils/httpClient.js';
+} = require('../prompts/promptBuilder');
+const { GEMINI_RESPONSE_SCHEMA, validatePlanOutput } = require('../schemas/planSchema');
+const { fetchWithRetry } = require('../utils/httpClient');
 
-/**
- * Calls Gemini generateContent for the configured model, automatically falling back to
- * FALLBACK_GEMINI_MODEL if the primary model returns HTTP 404 (e.g. deprecated for new keys).
- */
+function getGeminiApiKey(deps = {}) {
+  const apiKey = deps.apiKey !== undefined ? deps.apiKey : process.env.GEMINI_API_KEY;
+  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
+    const err = new Error(
+      'GEMINI_API_KEY is not configured on the server. Set GEMINI_API_KEY in your environment variables.'
+    );
+    err.statusCode = 503;
+    throw err;
+  }
+  return apiKey;
+}
+
 async function callGeminiWithModelFallback({ model, apiKey, requestBody, fetchFn }) {
   const candidateModels =
     model === FALLBACK_GEMINI_MODEL ? [model] : [model, FALLBACK_GEMINI_MODEL];
@@ -50,12 +58,7 @@ async function callGeminiWithModelFallback({ model, apiKey, requestBody, fetchFn
   return lastResponse;
 }
 
-/**
- * Extracts text content from a Gemini generateContent JSON response.
- * @param {object} responseJson
- * @returns {string}
- */
-export function extractGeminiText(responseJson) {
+function extractGeminiText(responseJson) {
   const candidates = Array.isArray(responseJson?.candidates) ? responseJson.candidates : [];
   if (candidates.length === 0) {
     throw new Error('Gemini returned no candidates.');
@@ -71,12 +74,7 @@ export function extractGeminiText(responseJson) {
   return text;
 }
 
-/**
- * Parses Gemini JSON output safely, stripping accidental markdown fences if present.
- * @param {string} rawText
- * @returns {object}
- */
-export function parseModelJson(rawText) {
+function parseModelJson(rawText) {
   const cleaned = rawText
     .replace(/^```json\s*/i, '')
     .replace(/^```\s*/i, '')
@@ -85,23 +83,8 @@ export function parseModelJson(rawText) {
   return JSON.parse(cleaned);
 }
 
-/**
- * Calls Google Gemini 2.5 Flash to produce a schema-validated personalised clean-air plan.
- * @param {object} profile - Validated user profile
- * @param {object} aqiStatus - Evaluated AQI status & safe-mode info
- * @param {object} [deps={}]
- * @returns {Promise<object>}
- */
-export async function generateCleanAirPlan(profile, aqiStatus, deps = {}) {
-  const apiKey = deps.apiKey ?? process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
-    const err = new Error(
-      'GEMINI_API_KEY is not configured on the server. Add your key to .env and restart.'
-    );
-    err.statusCode = 503;
-    throw err;
-  }
-
+async function generateCleanAirPlan(profile, aqiStatus, deps = {}) {
+  const apiKey = getGeminiApiKey(deps);
   const model = deps.model ?? (process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL);
   const fetchFn = deps.fetchFn ?? fetch;
 
@@ -150,7 +133,6 @@ export async function generateCleanAirPlan(profile, aqiStatus, deps = {}) {
     throw err;
   }
 
-  // Enforce server-side safe mode flag even if model forgot to set it
   if (aqiStatus.safeMode && typeof parsed.safe_mode_active === 'boolean') {
     parsed.safe_mode_active = true;
   }
@@ -166,23 +148,8 @@ export async function generateCleanAirPlan(profile, aqiStatus, deps = {}) {
   return parsed;
 }
 
-/**
- * Generates a contextual follow-up chat reply using Gemini 2.5 Flash (up to 6 turns).
- * @param {object} chatRequest - Validated chat payload
- * @param {object} aqiStatus - Evaluated AQI status
- * @param {object} [deps={}]
- * @returns {Promise<{ reply: string }>}
- */
-export async function generateFollowUpReply(chatRequest, aqiStatus, deps = {}) {
-  const apiKey = deps.apiKey ?? process.env.GEMINI_API_KEY;
-  if (!apiKey || apiKey === 'your_gemini_api_key_here') {
-    const err = new Error(
-      'GEMINI_API_KEY is not configured on the server. Add your key to .env and restart.'
-    );
-    err.statusCode = 503;
-    throw err;
-  }
-
+async function generateFollowUpReply(chatRequest, aqiStatus, deps = {}) {
+  const apiKey = getGeminiApiKey(deps);
   const model = deps.model ?? (process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL);
   const fetchFn = deps.fetchFn ?? fetch;
 
@@ -216,3 +183,10 @@ export async function generateFollowUpReply(chatRequest, aqiStatus, deps = {}) {
   const reply = extractGeminiText(payload);
   return { reply };
 }
+
+module.exports = {
+  extractGeminiText,
+  parseModelJson,
+  generateCleanAirPlan,
+  generateFollowUpReply,
+};

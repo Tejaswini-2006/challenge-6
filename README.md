@@ -56,6 +56,7 @@ CleanBreath Companion bridges that gap by pairing live Open-Meteo AQI data with 
 ├── eslint.config.js
 ├── jest.config.js
 ├── package.json
+├── vercel.json
 ├── prompts/
 │   └── system-prompt.md
 ├── public/
@@ -142,7 +143,14 @@ Open `http://localhost:8080` in your browser.
 
 ---
 
-## 6. Deploy to Google Cloud Run
+## 6. Deploy to Vercel or Google Cloud Run
+
+### Vercel (Serverless)
+1. Import the repository in Vercel (`vercel.json` routes `/api/*` to `src/server.js` via `@vercel/node` and serves static assets from `/public`).
+2. Add `GEMINI_API_KEY` in Vercel **Project Settings → Environment Variables**.
+3. Deploy — `src/server.js` exports the Express `app` (`module.exports = app`) and skips `app.listen` when `process.env.VERCEL` is set.
+
+### Google Cloud Run
 
 ```bash
 # Authenticate and set project
