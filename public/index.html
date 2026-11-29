@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CleanBreath Companion — Family Clean Air Planner</title>
+    <meta
+      name="description"
+      content="Personalised, science-grounded winter smog and air pollution guidance for families and communities in India."
+    />
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">Skip to main content</a>
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <div class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg
+              width="28"
+              height="28"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+            >
+              <path d="M12 22c5-4 8-8.5 8-13a8 8 0 1 0-16 0c0 4.5 3 9 8 13Z" />
+              <path d="M9.5 11.5c1.5-2 3.5-3 5.5-3-1 2.5-2.5 4.5-5.5 5.5" />
+            </svg>
+          </span>
+          <div>
+            <h1 class="brand-title" data-i18n="appTitle">CleanBreath Companion</h1>
+            <p class="brand-subtitle" data-i18n="appSubtitle">
+              Practical winter smog &amp; clean-air planner for Indian families
+            </p>
+          </div>
+        </div>
+
+        <div class="header-controls">
+          <div class="control-group">
+            <label for="language-select" class="sr-only" data-i18n="languageLabel">Language</label>
+            <select id="language-select" aria-label="Select output language">
+              <option value="en">English</option>
+              <option value="hi">हिन्दी (Hindi)</option>
+              <option value="mr">मराठी (Marathi)</option>
+            </select>
+          </div>
+          <button
+            type="button"
+            id="theme-toggle"
+            class="btn btn-secondary btn-sm"
+            aria-pressed="false"
+            data-i18n="darkModeBtn"
+          >
+            Dark theme
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <div class="disclaimer-bar" role="note" aria-label="Medical disclaimer">
+      <div class="container">
+        <strong data-i18n="disclaimerTitle">Important:</strong>
+        <span data-i18n="disclaimerText">
+          Informational guidance only — not medical advice. Consult a qualified doctor for breathing
+          symptoms, asthma flare-ups, or emergencies.
+        </span>
+      </div>
+    </div>
+
+    <main id="main-content" class="container main-layout">
+      <!-- Location & Live AQI -->
+      <section class="card" aria-labelledby="location-heading">
+        <div class="section-header">
+          <h2 id="location-heading" data-i18n="step1Title">1. Check Your Local Air Quality</h2>
+          <button type="button" id="manual-aqi-toggle" class="btn btn-link">
+            Enter AQI manually
+          </button>
+        </div>
+
+        <div class="location-search-row">
+          <div class="input-wrap">
+            <label for="city-input" data-i18n="cityLabel">City or neighbourhood</label>
+            <input
+              id="city-input"
+              type="text"
+              autocomplete="off"
+              maxlength="100"
+              placeholder="e.g., Delhi, Gurugram, Pune, Mumbai"
+              aria-describedby="city-help"
+              aria-autocomplete="list"
+              aria-controls="geocode-results"
+            />
+            <p id="city-help" class="field-help" data-i18n="cityHelp">
+              Type at least 2 letters and pick your area, or tap a quick city below.
+            </p>
+            <ul
+              id="geocode-results"
+              class="autocomplete-list"
+              role="listbox"
+              aria-label="Matching locations"
+              hidden
+            ></ul>
+          </div>
+          <div class="search-action">
+            <button type="button" id="search-aqi-btn" class="btn btn-primary">
+              Check Live AQI
+            </button>
+          </div>
+        </div>
+
+        <div class="quick-cities" aria-label="Quick city shortcuts">
+          <span class="quick-label" data-i18n="quickCities">Quick select:</span>
+          <button
+            type="button"
+            class="chip"
+            data-city="New Delhi"
+            data-lat="28.6139"
+            data-lon="77.2090"
+          >
+            New Delhi
+          </button>
+          <button
+            type="button"
+            class="chip"
+            data-city="Gurugram"
+            data-lat="28.4595"
+            data-lon="77.0266"
+          >
+            Gurugram
+          </button>
+          <button
+            type="button"
+            class="chip"
+            data-city="Mumbai"
+            data-lat="19.0760"
+            data-lon="72.8777"
+          >
+            Mumbai
+          </button>
+          <button type="button" class="chip" data-city="Pune" data-lat="18.5204" data-lon="73.8567">
+            Pune
+          </button>
+          <button
+            type="button"
+            class="chip"
+            data-city="Lucknow"
+            data-lat="26.8467"
+            data-lon="80.9462"
+          >
+            Lucknow
+          </button>
+        </div>
+
+        <div id="aqi-status-region" aria-live="polite" class="aqi-status-wrap">
+          <div id="aqi-empty-state" class="empty-state">
+            Select a city or enter your AQI manually to see current pollution risk and safe-mode
+            alerts.
+          </div>
+
+          <div id="aqi-loading" class="loading-box" hidden>
+            <span class="spinner" aria-hidden="true"></span>
+            <span>Fetching live air quality from Open-Meteo…</span>
+          </div>
+
+          <div id="aqi-error-banner" class="alert alert-warning" role="alert" hidden></div>
+
+          <article id="aqi-card" class="aqi-card" hidden>
+            <div class="aqi-badge-col">
+              <div id="aqi-category-badge" class="aqi-badge">
+                <span id="aqi-icon" class="aqi-icon" aria-hidden="true"></span>
+                <span id="aqi-category-label">Moderate</span>
+              </div>
+              <div class="aqi-number-row">
+                <span class="aqi-label-small">US AQI</span>
+                <strong id="aqi-number" class="aqi-number">--</strong>
+              </div>
+            </div>
+            <div class="aqi-details-col">
+              <h3 id="aqi-location-name" class="aqi-location">Selected City</h3>
+              <p id="aqi-meaning" class="aqi-meaning"></p>
+              <dl class="pollutant-grid">
+                <div>
+                  <dt>PM2.5</dt>
+                  <dd id="aqi-pm25">-- µg/m³</dd>
+                </div>
+                <div>
+                  <dt>PM10</dt>
+                  <dd id="aqi-pm10">-- µg/m³</dd>
+                </div>
+                <div>
+                  <dt>Source</dt>
+                  <dd id="aqi-source">Open-Meteo</dd>
+                </div>
+              </dl>
+            </div>
+          </article>
+        </div>
+
+        <div id="manual-aqi-panel" class="manual-aqi-panel" hidden>
+          <h3>Manual AQI Entry (Fallback / Custom)</h3>
+          <div class="grid-3">
+            <div>
+              <label for="manual-aqi-input">Local AQI (0–999)</label>
+              <input id="manual-aqi-input" type="number" min="0" max="999" value="220" />
+            </div>
+            <div>
+              <label for="manual-pm25-input">PM2.5 µg/m³ (optional)</label>
+              <input
+                id="manual-pm25-input"
+                type="number"
+                min="0"
+                max="2000"
+                step="0.1"
+                placeholder="e.g. 125"
+              />
+            </div>
+            <div class="manual-apply-wrap">
+              <button type="button" id="apply-manual-aqi-btn" class="btn btn-secondary">
+                Apply Manual AQI
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Household Profile Form -->
+      <section class="card" aria-labelledby="profile-heading">
+        <h2 id="profile-heading" data-i18n="step2Title">2. Tell Us About Your Household</h2>
+
+        <form id="profile-form" novalidate>
+          <fieldset class="fieldset-group">
+            <legend data-i18n="householdLegend">
+              Household members &amp; health sensitivities (select all that apply)
+            </legend>
+            <div class="checkbox-grid">
+              <label class="check-card">
+                <input type="checkbox" name="householdMembers" value="adults" checked />
+                <span>Healthy adults</span>
+              </label>
+              <label class="check-card">
+                <input type="checkbox" name="householdMembers" value="kids" />
+                <span>Children / infants</span>
+              </label>
+              <label class="check-card">
+                <input type="checkbox" name="householdMembers" value="elderly" />
+                <span>Elderly (60+)</span>
+              </label>
+              <label class="check-card">
+                <input type="checkbox" name="householdMembers" value="asthma_prone" />
+                <span>Asthma / breathing sensitivity</span>
+              </label>
+              <label class="check-card">
+                <input type="checkbox" name="householdMembers" value="pregnant" />
+                <span>Pregnant member</span>
+              </label>
+              <label class="check-card">
+                <input type="checkbox" name="householdMembers" value="pets" />
+                <span>Pets at home</span>
+              </label>
+            </div>
+          </fieldset>
+
+          <div class="grid-2">
+            <div class="field">
+              <label for="commute-select" data-i18n="commuteLabel">Main daily commute</label>
+              <select id="commute-select" name="commuteMode">
+                <option value="two_wheeler">Two-wheeler / scooter</option>
+                <option value="public_bus">Public bus / auto-rickshaw</option>
+                <option value="metro_rail">Metro / suburban rail</option>
+                <option value="walking">Walking</option>
+                <option value="cycling">Cycling</option>
+                <option value="car">Private car / cab</option>
+                <option value="work_from_home">Mostly at home / WFH</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="cooking-select" data-i18n="cookingLabel">Primary cooking fuel</label>
+              <select id="cooking-select" name="cookingFuel">
+                <option value="lpg">LPG cylinder</option>
+                <option value="piped_gas">Piped natural gas (PNG)</option>
+                <option value="electric_induction">Electric / induction</option>
+                <option value="biomass_wood_coal">Firewood / coal / cow dung</option>
+                <option value="mixed">Mixed (LPG + electric/solid)</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="home-select" data-i18n="homeLabel">Home type</label>
+              <select id="home-select" name="homeType">
+                <option value="flat_apartment">Flat / apartment</option>
+                <option value="independent_house">Independent house</option>
+                <option value="semi_open_ventilated">Semi-open / naturally ventilated home</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="budget-select" data-i18n="budgetLabel">Monthly/upgrade budget</label>
+              <select id="budget-select" name="budget">
+                <option value="low">Low (zero / minimal cost hacks)</option>
+                <option value="medium">Medium (affordable masks, DIY/single purifier)</option>
+                <option value="high">High (HEPA purifiers, induction, sealing)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field">
+            <label for="notes-input" data-i18n="notesLabel">
+              Optional routine note (e.g., morning school run, ground-floor dust)
+            </label>
+            <textarea
+              id="notes-input"
+              name="notes"
+              rows="2"
+              maxlength="300"
+              placeholder="Optional: mention school timings, floor level, or nearby construction/waste burning"
+            ></textarea>
+          </div>
+
+          <div id="form-error" class="alert alert-danger" role="alert" hidden></div>
+
+          <div class="form-actions">
+            <button type="submit" id="generate-plan-btn" class="btn btn-primary btn-lg">
+              Generate My Clean Air Plan
+            </button>
+          </div>
+        </form>
+      </section>
+
+      <!-- Results & Plan Output -->
+      <section
+        id="plan-section"
+        class="card results-card"
+        aria-labelledby="plan-heading"
+        aria-live="polite"
+      >
+        <div class="section-header no-print">
+          <h2 id="plan-heading" data-i18n="resultsTitle">3. Your Family Clean Air Plan</h2>
+          <div id="plan-export-actions" class="export-actions" hidden>
+            <button type="button" id="print-plan-btn" class="btn btn-secondary btn-sm">
+              Print / Save PDF
+            </button>
+            <button type="button" id="share-plan-btn" class="btn btn-secondary btn-sm">
+              Share / Copy Summary
+            </button>
+          </div>
+        </div>
+
+        <div id="plan-empty-state" class="empty-state">
+          Fill in your location and household details above, then tap
+          <strong>Generate My Clean Air Plan</strong>.
+        </div>
+
+        <div id="plan-loading" class="loading-box" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span>Building your personalised, science-checked clean air plan…</span>
+        </div>
+
+        <div id="plan-error-banner" class="alert alert-danger" role="alert" hidden></div>
+
+        <div id="plan-content" hidden>
+          <div class="print-only-header">
+            <h1>Family Clean Air Plan — CleanBreath Companion</h1>
+            <p id="print-meta-line"></p>
+          </div>
+
+          <div id="safe-mode-banner" class="alert alert-safe-mode" role="status" hidden></div>
+          <div id="refusal-banner" class="alert alert-warning" role="status" hidden></div>
+
+          <div id="plan-body">
+            <section class="plan-block" aria-labelledby="top3-heading">
+              <h3 id="top3-heading">Priority Top 3 Today</h3>
+              <div id="top3-list" class="cards-grid"></div>
+            </section>
+
+            <section class="plan-block" aria-labelledby="routine-heading">
+              <h3 id="routine-heading">Morning &amp; Evening Routine</h3>
+              <div class="window-summary">
+                <div class="window-pill window-best">
+                  <strong>Best outdoor window:</strong>
+                  <span id="best-window-text"></span>
+                </div>
+                <div class="window-pill window-worst">
+                  <strong>Worst smog window:</strong>
+                  <span id="worst-window-text"></span>
+                </div>
+              </div>
+              <div id="routine-list" class="cards-grid"></div>
+            </section>
+
+            <section class="plan-block" aria-labelledby="indoor-heading">
+              <h3 id="indoor-heading">Indoor Air Quality Hacks</h3>
+              <div class="callout-stack">
+                <p class="callout">
+                  <strong>Ventilation timing:</strong> <span id="ventilation-text"></span>
+                </p>
+                <p class="callout callout-science">
+                  <strong>Honest check on indoor plants:</strong> <span id="plants-text"></span>
+                </p>
+              </div>
+              <div id="indoor-list" class="cards-grid"></div>
+            </section>
+
+            <section class="plan-block" aria-labelledby="sustainable-heading">
+              <h3 id="sustainable-heading">Sustainable Alternatives</h3>
+              <div id="sustainable-list" class="cards-grid"></div>
+            </section>
+
+            <section class="plan-block" aria-labelledby="community-heading">
+              <h3 id="community-heading">Apartment &amp; Neighbourhood Actions</h3>
+              <div id="community-list" class="cards-grid"></div>
+            </section>
+          </div>
+
+          <p id="plan-medical-disclaimer" class="plan-disclaimer"></p>
+        </div>
+      </section>
+
+      <!-- What-If Simulator -->
+      <section class="card no-print" aria-labelledby="simulator-heading">
+        <div class="section-header">
+          <h2 id="simulator-heading" data-i18n="simulatorTitle">
+            4. &ldquo;What-If&rdquo; Daily Exposure Simulator
+          </h2>
+          <span class="badge-tag">Transparent Formula</span>
+        </div>
+        <p class="section-intro">
+          Toggle actions below to estimate how much you can lower your family&rsquo;s daily PM2.5
+          exposure at the current AQI.
+        </p>
+
+        <div class="simulator-layout">
+          <div class="simulator-controls">
+            <div class="slider-wrap">
+              <label for="outdoor-hours-slider">
+                Outdoor time per day: <strong id="outdoor-hours-value">2</strong> hours
+              </label>
+              <input id="outdoor-hours-slider" type="range" min="0" max="12" step="1" value="2" />
+            </div>
+            <div
+              id="simulator-toggles"
+              class="toggle-list"
+              role="group"
+              aria-label="Clean air actions"
+            >
+              <!-- Populated dynamically from /api/meta or defaults -->
+            </div>
+          </div>
+
+          <aside class="simulator-results" aria-live="polite">
+            <h3>Estimated Daily Exposure</h3>
+            <div class="sim-metrics">
+              <div class="metric-box">
+                <span class="metric-label">Baseline Score</span>
+                <strong id="sim-baseline-score" class="metric-value">--</strong>
+              </div>
+              <div class="metric-box metric-highlight">
+                <span class="metric-label">Projected Score</span>
+                <strong id="sim-projected-score" class="metric-value">--</strong>
+              </div>
+              <div class="metric-box">
+                <span class="metric-label">Reduction</span>
+                <strong id="sim-reduction-pct" class="metric-value">0%</strong>
+              </div>
+            </div>
+
+            <div class="progress-track" aria-hidden="true">
+              <div id="sim-progress-fill" class="progress-fill"></div>
+            </div>
+            <p class="sim-pm-line">
+              Estimated effective PM2.5: <strong id="sim-baseline-pm">--</strong> &rarr;
+              <strong id="sim-projected-pm">--</strong> &micro;g/m&sup3;
+            </p>
+            <details class="formula-details">
+              <summary>How this score is calculated</summary>
+              <p id="sim-formula-text">
+                Effective PM2.5 = Ambient PM2.5 &times; Time-Weighted Infiltration &times; &Pi;(1
+                &minus; action reduction), capped at 90% max reduction to avoid unrealistic claims.
+              </p>
+            </details>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Follow-Up Chat -->
+      <section class="card no-print" aria-labelledby="chat-heading">
+        <div class="section-header">
+          <h2 id="chat-heading" data-i18n="chatTitle">5. Ask a Follow-Up Question</h2>
+          <span id="chat-turn-counter" class="badge-tag">Context: 0 / 6 turns</span>
+        </div>
+
+        <div
+          id="chat-log"
+          class="chat-log"
+          role="log"
+          aria-live="polite"
+          aria-label="Follow-up conversation"
+        >
+          <p class="empty-state">
+            Ask practical questions like &ldquo;Is a DIY box fan safe for a bedroom?&rdquo; or
+            &ldquo;Which mask fits an 8-year-old?&rdquo;
+          </p>
+        </div>
+
+        <form id="chat-form" class="chat-form">
+          <label for="chat-input" class="sr-only">Follow-up question</label>
+          <input
+            id="chat-input"
+            type="text"
+            maxlength="500"
+            placeholder="Ask a follow-up question (last 6 turns kept)…"
+          />
+          <button type="submit" id="chat-send-btn" class="btn btn-primary">Ask</button>
+        </form>
+        <div id="chat-error" class="alert alert-danger" role="alert" hidden></div>
+      </section>
+    </main>
+
+    <footer class="site-footer no-print">
+      <div class="container">
+        <p>
+          CleanBreath Companion &bull; Live AQI via Open-Meteo &bull; AI guidance via Google Gemini
+          2.5 Flash &bull; Not medical advice.
+        </p>
+      </div>
+    </footer>
+
+    <div id="toast-region" class="toast" role="status" aria-live="polite" hidden></div>
+
+    <script type="module" src="/js/app.js"></script>
+  </body>
+</html>
