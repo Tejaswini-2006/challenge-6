@@ -73,6 +73,11 @@ export const UI_STRINGS = {
   },
 };
 
+/**
+ * Applies translated UI strings across `[data-i18n]` elements for the selected language.
+ * @param {string} lang - Language code ('en' | 'hi' | 'mr')
+ * @returns {void}
+ */
 export function applyUiLanguage(lang) {
   const dict = UI_STRINGS[lang] || UI_STRINGS.en;
   document.documentElement.lang = lang === 'hi' || lang === 'mr' ? lang : 'en';

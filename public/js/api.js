@@ -1,4 +1,4 @@
-const REQUEST_TIMEOUT_MS = 50000;
+import { REQUEST_TIMEOUT_MS } from './constants.js';
 
 async function requestJson(url, options = {}) {
   const controller = new AbortController();
@@ -25,20 +25,40 @@ async function requestJson(url, options = {}) {
   }
 }
 
+/**
+ * Fetches server metadata (categories, simulator actions, limits).
+ * @returns {Promise<object>}
+ */
 export function fetchMeta() {
   return requestJson('/api/meta', { method: 'GET' });
 }
 
+/**
+ * Searches matching locations via Open-Meteo geocoding proxy.
+ * @param {string} query
+ * @returns {Promise<{ results: Array<object>, cached: boolean }>}
+ */
 export function searchLocationsApi(query) {
   return requestJson(`/api/geocode?q=${encodeURIComponent(query)}`, { method: 'GET' });
 }
 
+/**
+ * Fetches live AQI and particulate readings for coordinates.
+ * @param {number} lat
+ * @param {number} lon
+ * @returns {Promise<object>}
+ */
 export function fetchLiveAqiApi(lat, lon) {
   return requestJson(`/api/aqi?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`, {
     method: 'GET',
   });
 }
 
+/**
+ * Requests a personalised clean-air plan from Gemini via backend proxy.
+ * @param {object} payload
+ * @returns {Promise<object>}
+ */
 export function generatePlanApi(payload) {
   return requestJson('/api/plan', {
     method: 'POST',
@@ -46,13 +66,11 @@ export function generatePlanApi(payload) {
   });
 }
 
-export function calculateImpactApi(payload) {
-  return requestJson('/api/impact', {
-    method: 'POST',
-    body: JSON.stringify(payload),
-  });
-}
-
+/**
+ * Sends a follow-up question with up to 6 turns of chat history.
+ * @param {object} payload
+ * @returns {Promise<{ reply: string, safeMode: boolean }>}
+ */
 export function sendChatApi(payload) {
   return requestJson('/api/chat', {
     method: 'POST',

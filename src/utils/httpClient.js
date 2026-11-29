@@ -1,6 +1,18 @@
-const { API_TIMEOUT_MS, MAX_RETRIES, RETRY_BASE_DELAY_MS } = require('../config/constants');
+const {
+  API_TIMEOUT_MS,
+  HTTP_STATUS,
+  MAX_RETRIES,
+  RETRY_BASE_DELAY_MS,
+} = require('../config/constants');
 
-const RETRYABLE_STATUS_CODES = new Set([408, 429, 500, 502, 503, 504]);
+const RETRYABLE_STATUS_CODES = new Set([
+  HTTP_STATUS.REQUEST_TIMEOUT,
+  HTTP_STATUS.TOO_MANY_REQUESTS,
+  HTTP_STATUS.INTERNAL_ERROR,
+  HTTP_STATUS.BAD_GATEWAY,
+  HTTP_STATUS.SERVICE_UNAVAILABLE,
+  HTTP_STATUS.GATEWAY_TIMEOUT,
+]);
 
 function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
@@ -8,6 +20,14 @@ function sleep(ms) {
 
 /**
  * Performs an HTTP fetch with AbortController timeout and exponential backoff retries.
+ * @param {string} url
+ * @param {RequestInit} [options={}]
+ * @param {object} [config={}]
+ * @param {number} [config.timeoutMs=API_TIMEOUT_MS]
+ * @param {number} [config.maxRetries=MAX_RETRIES]
+ * @param {number} [config.baseDelayMs=RETRY_BASE_DELAY_MS]
+ * @param {typeof fetch} [config.fetchFn=fetch]
+ * @returns {Promise<Response>}
  */
 async function fetchWithRetry(url, options = {}, config = {}) {
   const {

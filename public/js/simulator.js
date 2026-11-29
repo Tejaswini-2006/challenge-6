@@ -1,58 +1,30 @@
-const DEFAULT_ACTIONS = [
-  {
-    id: 'wear_n95_mask',
-    reductionFraction: 0.3,
-    label: 'Wear a fitted N95/FFP2 mask outdoors',
-    note: 'Assumes proper nose-bridge seal during all outdoor trips.',
-  },
-  {
-    id: 'switch_to_metro',
-    reductionFraction: 0.2,
-    label: 'Switch open road commute to Metro / WFH',
-    note: 'Replaces high-traffic roadside PM2.5 exposure with enclosed transit or home.',
-  },
-  {
-    id: 'smart_ventilation_sealing',
-    reductionFraction: 0.15,
-    label: 'Seal drafts at peak smog & ventilate 1–4 PM',
-    note: 'Lowers indoor infiltration during morning/evening inversion peaks.',
-  },
-  {
-    id: 'hepa_or_diy_purifier',
-    reductionFraction: 0.28,
-    label: 'Run bedroom HEPA or DIY box-fan filter',
-    note: 'Assumes closed-door bedroom usage for 8+ sleep hours.',
-  },
-  {
-    id: 'clean_cooking_shift',
-    reductionFraction: 0.16,
-    label: 'Use electric induction + exhaust during cooking',
-    note: 'Avoids indoor combustion spikes during peak cooking hours.',
-  },
-  {
-    id: 'stop_open_burning',
-    reductionFraction: 0.12,
-    label: 'Stop local waste/leaf burning & incense indoors',
-    note: 'Eliminates acute local micro-plume PM2.5 spikes.',
-  },
-];
+import {
+  DEFAULT_FALLBACK_AQI,
+  DEFAULT_SIMULATOR_ACTIONS,
+  PM25_BREAKPOINTS,
+  SIMULATOR_DEFAULTS,
+} from './constants.js';
 
 function estimatePm25Client(aqi) {
   const clamped = Math.max(0, Number(aqi) || 0);
-  if (clamped <= 50) return Math.round((clamped / 50) * 12 * 10) / 10;
-  if (clamped <= 100) return Math.round((12.1 + ((clamped - 51) / 49) * 23.3) * 10) / 10;
-  if (clamped <= 150) return Math.round((35.5 + ((clamped - 101) / 49) * 19.9) * 10) / 10;
-  if (clamped <= 200) return Math.round((55.5 + ((clamped - 151) / 49) * 94.9) * 10) / 10;
-  if (clamped <= 300) return Math.round((150.5 + ((clamped - 201) / 99) * 99.9) * 10) / 10;
-  return Math.round((250.5 + ((clamped - 301) / 199) * 249.5) * 10) / 10;
+  const band =
+    PM25_BREAKPOINTS.find((b) => clamped <= b.aqiHigh) ||
+    PM25_BREAKPOINTS[PM25_BREAKPOINTS.length - 1];
+  const span = band.aqiHigh - band.aqiLow || 1;
+  const ratio = (clamped - band.aqiLow) / span;
+  return Math.round((band.pmLow + ratio * (band.pmHigh - band.pmLow)) * 10) / 10;
 }
 
 /**
- * Initializes the What-If simulator UI and binds live recalculation.
- * Uses the exact same documented multiplicative formula as the backend.
+ * Initializes the What-If daily exposure simulator and binds live recalculation.
+ * @param {object} params
+ * @param {Function} params.getState
+ * @param {Array<object>} [params.actions]
+ * @returns {{ recalculate: Function }}
  */
 export function initSimulator({ getState, actions }) {
-  const actionList = Array.isArray(actions) && actions.length > 0 ? actions : DEFAULT_ACTIONS;
+  const actionList =
+    Array.isArray(actions) && actions.length > 0 ? actions : DEFAULT_SIMULATOR_ACTIONS;
   const togglesRoot = document.getElementById('simulator-toggles');
   const slider = document.getElementById('outdoor-hours-slider');
   const hoursLabel = document.getElementById('outdoor-hours-value');
@@ -94,7 +66,7 @@ export function initSimulator({ getState, actions }) {
 
   function recalculate() {
     const state = getState();
-    const aqi = Number.isFinite(Number(state.aqi)) ? Number(state.aqi) : 180;
+    const aqi = Number.isFinite(Number(state.aqi)) ? Number(state.aqi) : DEFAULT_FALLBACK_AQI;
     const ambientPm25 =
       state.pm25 !== null && Number.isFinite(Number(state.pm25))
         ? Number(state.pm25)
@@ -103,12 +75,16 @@ export function initSimulator({ getState, actions }) {
     const outdoorHours = Number(slider.value) || 0;
     hoursLabel.textContent = String(outdoorHours);
 
-    const outdoorWeight = outdoorHours / 24;
+    const outdoorWeight = outdoorHours / SIMULATOR_DEFAULTS.HOURS_PER_DAY;
     const indoorWeight = 1 - outdoorWeight;
-    const timeWeightedFactor = outdoorWeight * 1.0 + indoorWeight * 0.65;
+    const timeWeightedFactor =
+      outdoorWeight + indoorWeight * SIMULATOR_DEFAULTS.INDOOR_INFILTRATION_FACTOR;
 
     const baselineEffectivePm25 = Math.round(ambientPm25 * timeWeightedFactor * 10) / 10;
-    const baselineScore = Math.min(200, Math.round((baselineEffectivePm25 / 1.5) * 10) / 10);
+    const baselineScore = Math.min(
+      SIMULATOR_DEFAULTS.MAX_EXPOSURE_SCORE,
+      Math.round((baselineEffectivePm25 / SIMULATOR_DEFAULTS.EXPOSURE_SCORE_DIVISOR) * 10) / 10
+    );
 
     let remainingFraction = 1;
     actionList.forEach((act) => {
@@ -117,7 +93,10 @@ export function initSimulator({ getState, actions }) {
       }
     });
 
-    const clampedReduction = Math.min(0.9, Math.max(0, 1 - remainingFraction));
+    const clampedReduction = Math.min(
+      SIMULATOR_DEFAULTS.MAX_REDUCTION,
+      Math.max(0, 1 - remainingFraction)
+    );
     const effectiveRemaining = 1 - clampedReduction;
     const reductionPct = Math.round(clampedReduction * 100);
     const projectedPm25 = Math.round(baselineEffectivePm25 * effectiveRemaining * 10) / 10;

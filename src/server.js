@@ -4,17 +4,36 @@ const cors = require('cors');
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const helmet = require('helmet');
-const { DEFAULT_PORT } = require('./config/constants');
+const { HTTP_STATUS, JSON_BODY_LIMIT, STATIC_MAX_AGE_PROD } = require('./config/constants');
+const { loadAndValidateEnv } = require('./config/env');
 const { createApiRouter } = require('./routes/api');
+const { AppError, formatErrorResponse } = require('./utils/errors');
 
 const PUBLIC_DIR = path.resolve(__dirname, '../public');
 
+function createCorsOptions(allowedOrigins) {
+  return {
+    origin(origin, callback) {
+      if (!origin || allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(
+        new AppError(HTTP_STATUS.FORBIDDEN, 'Origin not allowed by CORS policy', {
+          code: 'CORS_FORBIDDEN',
+        })
+      );
+    },
+    methods: ['GET', 'POST'],
+  };
+}
+
 /**
  * Builds and configures the Express application instance.
- * @param {object} [apiDeps={}] - Optional dependency overrides for tests
+ * @param {object} [apiDeps={}] - Optional service overrides for tests
  * @returns {express.Express}
  */
 function createApp(apiDeps = {}) {
+  const envConfig = loadAndValidateEnv(process.env);
   const app = express();
 
   app.set('trust proxy', 1);
@@ -38,48 +57,29 @@ function createApp(apiDeps = {}) {
     })
   );
 
-  const allowedOrigins = (process.env.CORS_ORIGINS || '')
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter(Boolean);
-
-  app.use(
-    cors({
-      origin(origin, callback) {
-        if (!origin) {
-          return callback(null, true);
-        }
-        if (allowedOrigins.length === 0 || allowedOrigins.includes(origin)) {
-          return callback(null, true);
-        }
-        const err = new Error('Origin not allowed by CORS policy');
-        err.statusCode = 403;
-        return callback(err);
-      },
-      methods: ['GET', 'POST'],
-    })
-  );
-
-  app.use(express.json({ limit: '32kb' }));
+  app.use(cors(createCorsOptions(envConfig.corsOrigins)));
+  app.use(express.json({ limit: JSON_BODY_LIMIT }));
 
   const generalApiLimiter = rateLimit({
-    windowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 60 * 1000,
-    max: Number(process.env.RATE_LIMIT_MAX_REQUESTS) || 60,
+    windowMs: envConfig.rateLimitWindowMs,
+    max: envConfig.rateLimitMaxRequests,
     standardHeaders: true,
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
-    message: { error: 'Rate limit exceeded. Please wait briefly before retrying.' },
+    message: {
+      error: 'Rate limit exceeded. Please wait briefly before retrying.',
+      code: 'RATE_LIMITED',
+    },
   });
 
-  app.use('/api', generalApiLimiter, createApiRouter(apiDeps));
+  app.use('/api', generalApiLimiter, createApiRouter({ ...apiDeps, envConfig }));
 
   app.use(
     express.static(PUBLIC_DIR, {
-      maxAge: process.env.NODE_ENV === 'production' ? '1h' : 0,
+      maxAge: envConfig.isProduction ? STATIC_MAX_AGE_PROD : 0,
     })
   );
 
-  // Fallback for SPA route
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) {
       return next();
@@ -87,24 +87,16 @@ function createApp(apiDeps = {}) {
     return res.sendFile(path.join(PUBLIC_DIR, 'index.html'));
   });
 
-  // 404 for unknown API paths
-  app.use('/api', (_req, res) => {
-    res.status(404).json({ error: 'API endpoint not found.' });
+  app.use('/api', (_req, _res, next) => {
+    next(new AppError(HTTP_STATUS.NOT_FOUND, 'API endpoint not found.', { code: 'NOT_FOUND' }));
   });
 
-  // Centralised error handler (returns clean JSON errors, never leaks stack traces)
   app.use((err, _req, res, _next) => {
-    const status = err.statusCode || 500;
-    const message =
-      status >= 500 && !err.statusCode
-        ? 'An unexpected server error occurred. Please try again.'
-        : err.message || 'Request failed.';
-
-    if (status >= 500) {
-      console.error('[CleanBreath Error]', err.message);
+    const { statusCode, body } = formatErrorResponse(err);
+    if (statusCode >= HTTP_STATUS.INTERNAL_ERROR && envConfig.nodeEnv !== 'test') {
+      process.stderr.write(`[CleanBreath Error] ${err.message}\n`);
     }
-
-    res.status(status).json({ error: message });
+    res.status(statusCode).json(body);
   });
 
   return app;
@@ -114,9 +106,9 @@ const app = createApp();
 app.createApp = createApp;
 
 if (!process.env.VERCEL && require.main === module) {
-  const port = Number(process.env.PORT) || DEFAULT_PORT;
+  const { port } = loadAndValidateEnv(process.env);
   app.listen(port, () => {
-    console.info(`CleanBreath Companion listening on http://localhost:${port}`);
+    process.stdout.write(`CleanBreath Companion listening on http://localhost:${port}\n`);
   });
 }
 

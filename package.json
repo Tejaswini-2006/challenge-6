@@ -6,10 +6,11 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch src/server.js",
+    "build": "node scripts/verify-build.js",
     "test": "jest",
-    "lint": "eslint src public/js tests",
-    "format": "prettier --write \"src/**/*.js\" \"public/**/*.{html,css,js}\" \"tests/**/*.js\"",
-    "format:check": "prettier --check \"src/**/*.js\" \"public/**/*.{html,css,js}\" \"tests/**/*.js\""
+    "lint": "eslint src public/js tests scripts",
+    "format": "prettier --write \"src/**/*.js\" \"public/**/*.{html,css,js}\" \"tests/**/*.js\" \"scripts/**/*.js\"",
+    "format:check": "prettier --check \"src/**/*.js\" \"public/**/*.{html,css,js}\" \"tests/**/*.js\" \"scripts/**/*.js\""
   },
   "engines": {
     "node": ">=20.0.0"

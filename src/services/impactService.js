@@ -1,34 +1,33 @@
 const {
+  DEFAULT_OUTDOOR_HOURS,
+  EXPOSURE_SCORE_DIVISOR,
+  HOURS_PER_DAY,
   INDOOR_INFILTRATION_FACTOR,
+  MAX_EXPOSURE_SCORE,
+  MAX_OUTDOOR_HOURS,
   MAX_SIMULATOR_REDUCTION,
+  PM25_BREAKPOINTS,
   SIMULATOR_ACTIONS,
+  VALIDATION_LIMITS,
 } = require('../config/constants');
+const { clampNumber, roundToOneDecimal } = require('../utils/number');
 
+/**
+ * Estimates ambient PM2.5 (µg/m³) from US AQI using piecewise linear inversion of EPA breakpoints.
+ * @param {number} aqi
+ * @returns {number}
+ */
 function estimatePm25FromAqi(aqi) {
-  const clamped = Math.max(0, Number(aqi) || 0);
-  if (clamped <= 50) return Math.round((clamped / 50) * 12 * 10) / 10;
-  if (clamped <= 100) return Math.round((12.1 + ((clamped - 51) / 49) * 23.3) * 10) / 10;
-  if (clamped <= 150) return Math.round((35.5 + ((clamped - 101) / 49) * 19.9) * 10) / 10;
-  if (clamped <= 200) return Math.round((55.5 + ((clamped - 151) / 49) * 94.9) * 10) / 10;
-  if (clamped <= 300) return Math.round((150.5 + ((clamped - 201) / 99) * 99.9) * 10) / 10;
-  return Math.round((250.5 + ((clamped - 301) / 199) * 249.5) * 10) / 10;
+  const clamped = Math.max(VALIDATION_LIMITS.MIN_AQI, Number(aqi) || 0);
+  const band =
+    PM25_BREAKPOINTS.find((b) => clamped <= b.aqiHigh) ||
+    PM25_BREAKPOINTS[PM25_BREAKPOINTS.length - 1];
+  const span = band.aqiHigh - band.aqiLow || 1;
+  const ratio = (clamped - band.aqiLow) / span;
+  return roundToOneDecimal(band.pmLow + ratio * (band.pmHigh - band.pmLow));
 }
 
-function calculateExposureImpact({ aqi, pm25 = null, activeActions = [], outdoorHours = 2 }) {
-  const safeAqi = Math.max(0, Math.min(999, Number(aqi) || 0));
-  const safeOutdoorHours = Math.max(0, Math.min(12, Number(outdoorHours) || 0));
-  const ambientPm25 =
-    pm25 !== null && Number.isFinite(Number(pm25)) && Number(pm25) >= 0
-      ? Number(pm25)
-      : estimatePm25FromAqi(safeAqi);
-
-  const outdoorWeight = safeOutdoorHours / 24;
-  const indoorWeight = 1 - outdoorWeight;
-  const timeWeightedFactor = outdoorWeight * 1.0 + indoorWeight * INDOOR_INFILTRATION_FACTOR;
-
-  const baselineEffectivePm25 = Math.round(ambientPm25 * timeWeightedFactor * 10) / 10;
-  const baselineExposureScore = Math.min(200, Math.round((baselineEffectivePm25 / 1.5) * 10) / 10);
-
+function computeCombinedReduction(activeActions) {
   const uniqueValidActions = [...new Set(activeActions)].filter((id) =>
     Boolean(SIMULATOR_ACTIONS[id])
   );
@@ -38,20 +37,59 @@ function calculateExposureImpact({ aqi, pm25 = null, activeActions = [], outdoor
     remainingFraction *= 1 - SIMULATOR_ACTIONS[actionId].reductionFraction;
   }
 
-  const rawReduction = 1 - remainingFraction;
-  const clampedReduction = Math.min(MAX_SIMULATOR_REDUCTION, Math.max(0, rawReduction));
-  const effectiveRemaining = 1 - clampedReduction;
+  const clampedReduction = Math.min(MAX_SIMULATOR_REDUCTION, Math.max(0, 1 - remainingFraction));
+  return { uniqueValidActions, clampedReduction };
+}
 
-  const totalReductionPercent = Math.round(clampedReduction * 100);
-  const projectedEffectivePm25 = Math.round(baselineEffectivePm25 * effectiveRemaining * 10) / 10;
-  const projectedExposureScore = Math.round(baselineExposureScore * effectiveRemaining * 10) / 10;
+/**
+ * Calculates baseline and projected daily PM2.5 exposure scores for active What-If actions.
+ * @param {object} params
+ * @param {number} params.aqi - Current ambient AQI (0–999)
+ * @param {number|null} [params.pm25=null] - Current ambient PM2.5 in µg/m³
+ * @param {string[]} [params.activeActions=[]] - Active SIMULATOR_ACTIONS IDs
+ * @param {number} [params.outdoorHours=DEFAULT_OUTDOOR_HOURS] - Daily outdoor hours (0–12)
+ * @returns {{
+ *   baselineExposureScore: number,
+ *   projectedExposureScore: number,
+ *   totalReductionPercent: number,
+ *   baselineEffectivePm25: number,
+ *   projectedEffectivePm25: number,
+ *   appliedActions: string[],
+ *   formulaSummary: string
+ * }}
+ */
+function calculateExposureImpact({
+  aqi,
+  pm25 = null,
+  activeActions = [],
+  outdoorHours = DEFAULT_OUTDOOR_HOURS,
+}) {
+  const safeAqi = clampNumber(aqi, VALIDATION_LIMITS.MIN_AQI, VALIDATION_LIMITS.MAX_AQI, 0);
+  const safeOutdoorHours = clampNumber(outdoorHours, 0, MAX_OUTDOOR_HOURS, DEFAULT_OUTDOOR_HOURS);
+  const ambientPm25 =
+    pm25 !== null && Number.isFinite(Number(pm25)) && Number(pm25) >= 0
+      ? Number(pm25)
+      : estimatePm25FromAqi(safeAqi);
+
+  const outdoorWeight = safeOutdoorHours / HOURS_PER_DAY;
+  const indoorWeight = 1 - outdoorWeight;
+  const timeWeightedFactor = outdoorWeight + indoorWeight * INDOOR_INFILTRATION_FACTOR;
+
+  const baselineEffectivePm25 = roundToOneDecimal(ambientPm25 * timeWeightedFactor);
+  const baselineExposureScore = Math.min(
+    MAX_EXPOSURE_SCORE,
+    roundToOneDecimal(baselineEffectivePm25 / EXPOSURE_SCORE_DIVISOR)
+  );
+
+  const { uniqueValidActions, clampedReduction } = computeCombinedReduction(activeActions);
+  const effectiveRemaining = 1 - clampedReduction;
 
   return {
     baselineExposureScore,
-    projectedExposureScore,
-    totalReductionPercent,
+    projectedExposureScore: roundToOneDecimal(baselineExposureScore * effectiveRemaining),
+    totalReductionPercent: Math.round(clampedReduction * 100),
     baselineEffectivePm25,
-    projectedEffectivePm25,
+    projectedEffectivePm25: roundToOneDecimal(baselineEffectivePm25 * effectiveRemaining),
     appliedActions: uniqueValidActions,
     formulaSummary:
       'Effective PM2.5 = Ambient PM2.5 × Time-Weighted Infiltration × Π(1 − action_reduction), capped at 90% max reduction.',

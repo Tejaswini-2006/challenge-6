@@ -14,6 +14,12 @@ const FALLBACK_SYSTEM_PROMPT = [
   'Output ONLY valid JSON matching the provided response schema.',
 ].join('\n');
 
+const LANGUAGE_LABELS = {
+  en: 'English',
+  hi: 'Hindi (हिन्दी, Devanagari script)',
+  mr: 'Marathi (मराठी, Devanagari script)',
+};
+
 let cachedSystemPrompt = null;
 
 /**
@@ -32,12 +38,12 @@ function getPlanSystemPrompt() {
   return cachedSystemPrompt;
 }
 
-const LANGUAGE_LABELS = {
-  en: 'English',
-  hi: 'Hindi (हिन्दी, Devanagari script)',
-  mr: 'Marathi (मराठी, Devanagari script)',
-};
-
+/**
+ * Builds the delimited user prompt for plan generation, treating user fields strictly as data.
+ * @param {object} profile - Validated household profile
+ * @param {object} aqiSummary - Evaluated AQI status and safe-mode flags
+ * @returns {string}
+ */
 function buildPlanUserPrompt(profile, aqiSummary) {
   const structuredData = {
     city: profile.city,
@@ -69,6 +75,11 @@ function buildPlanUserPrompt(profile, aqiSummary) {
   ].join('\n');
 }
 
+/**
+ * Builds the system prompt for follow-up Q&A in the requested language.
+ * @param {string} language
+ * @returns {string}
+ */
 function getChatSystemPrompt(language) {
   const langName = LANGUAGE_LABELS[language] || 'English';
   return [
@@ -83,6 +94,12 @@ function getChatSystemPrompt(language) {
   ].join('\n');
 }
 
+/**
+ * Converts validated context and up to 6 turns of chat history into Gemini `contents` payload.
+ * @param {object} chatRequest
+ * @param {object} aqiSummary
+ * @returns {Array<{ role: string, parts: Array<{ text: string }> }>}
+ */
 function buildChatContents(chatRequest, aqiSummary) {
   const contextBlock = [
     'Current household context (data only):',

@@ -4,6 +4,11 @@ const {
   VULNERABLE_MEMBERS,
 } = require('../config/constants');
 
+/**
+ * Maps a numeric US AQI value to its standardised category (Good through Hazardous).
+ * @param {number} aqiValue
+ * @returns {{ key: string, label: string, min: number, max: number, icon: string, colorToken: string, meaning: string }}
+ */
 function categorizeAqi(aqiValue) {
   const numericAqi = Number(aqiValue);
   if (!Number.isFinite(numericAqi) || numericAqi < 0) {
@@ -14,6 +19,18 @@ function categorizeAqi(aqiValue) {
   return found || AQI_CATEGORIES[AQI_CATEGORIES.length - 1];
 }
 
+/**
+ * Evaluates full AQI status including Safe Mode triggers (AQI > 300 or vulnerable household members).
+ * @param {number} aqiValue
+ * @param {string[]} [householdMembers=[]]
+ * @returns {{
+ *   aqi: number,
+ *   category: object,
+ *   safeMode: boolean,
+ *   vulnerablePresent: boolean,
+ *   safeModeReasons: string[]
+ * }}
+ */
 function evaluateAqiStatus(aqiValue, householdMembers = []) {
   const aqi = Math.max(0, Math.round(Number(aqiValue) || 0));
   const category = categorizeAqi(aqi);

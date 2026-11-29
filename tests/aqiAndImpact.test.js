@@ -2,25 +2,30 @@ const { categorizeAqi, evaluateAqiStatus } = require('../src/services/aqiService
 const { calculateExposureImpact, estimatePm25FromAqi } = require('../src/services/impactService');
 
 describe('AQI categorisation and Safe Mode', () => {
-  test('categorizeAqi maps all 6 bands accurately from Good to Hazardous', () => {
+  test('categorizeAqi maps all 6 bands accurately including negative and extreme edge values', () => {
+    expect(categorizeAqi(-10).label).toBe('Good');
+    expect(categorizeAqi(0).label).toBe('Good');
     expect(categorizeAqi(25).label).toBe('Good');
     expect(categorizeAqi(75).label).toBe('Moderate');
     expect(categorizeAqi(125).label).toBe('Unhealthy for Sensitive Groups');
     expect(categorizeAqi(180).label).toBe('Unhealthy');
     expect(categorizeAqi(260).label).toBe('Very Unhealthy');
     expect(categorizeAqi(365).label).toBe('Hazardous');
+    expect(categorizeAqi(999).label).toBe('Hazardous');
   });
 
   test('evaluateAqiStatus activates Safe Mode when AQI > 300 or vulnerable members exist', () => {
     const safeByAqi = evaluateAqiStatus(320, ['adults']);
     expect(safeByAqi.safeMode).toBe(true);
+    expect(safeByAqi.safeModeReasons).toHaveLength(1);
 
     const safeByMember = evaluateAqiStatus(90, ['adults', 'asthma_prone']);
     expect(safeByMember.safeMode).toBe(true);
     expect(safeByMember.vulnerablePresent).toBe(true);
 
-    const normal = evaluateAqiStatus(85, ['adults']);
+    const normal = evaluateAqiStatus(85, []);
     expect(normal.safeMode).toBe(false);
+    expect(normal.safeModeReasons).toHaveLength(0);
   });
 });
 
@@ -45,9 +50,9 @@ describe('Impact-score simulator formula', () => {
     expect(reduced.projectedEffectivePm25).toBeLessThan(reduced.baselineEffectivePm25);
   });
 
-  test('calculateExposureImpact caps total reduction at 90% and ignores unknown actions', () => {
+  test('calculateExposureImpact clamps outdoorHours, handles extreme AQI, and caps reduction at 90%', () => {
     const extreme = calculateExposureImpact({
-      aqi: 400,
+      aqi: 999,
       activeActions: [
         'wear_n95_mask',
         'switch_to_metro',
@@ -57,13 +62,15 @@ describe('Impact-score simulator formula', () => {
         'stop_open_burning',
         'unknown_magic_device',
       ],
-      outdoorHours: 4,
+      outdoorHours: 99,
     });
     expect(extreme.totalReductionPercent).toBeLessThanOrEqual(90);
     expect(extreme.appliedActions).not.toContain('unknown_magic_device');
+    expect(extreme.baselineExposureScore).toBe(200);
   });
 
   test('estimatePm25FromAqi returns monotonically increasing realistic PM2.5 estimates', () => {
+    expect(estimatePm25FromAqi(0)).toBe(0);
     expect(estimatePm25FromAqi(50)).toBeLessThan(estimatePm25FromAqi(150));
     expect(estimatePm25FromAqi(150)).toBeLessThan(estimatePm25FromAqi(350));
   });

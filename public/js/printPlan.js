@@ -1,6 +1,8 @@
 /**
- * Builds a clean plain-text summary of the Family Clean Air Plan for clipboard/share,
- * and triggers browser print mode for PDF/paper export.
+ * Builds a clean plain-text summary of the Family Clean Air Plan for clipboard/share.
+ * @param {object} plan
+ * @param {object} state
+ * @returns {string}
  */
 export function buildShareSummary(plan, state) {
   const lines = [
@@ -21,6 +23,13 @@ export function buildShareSummary(plan, state) {
   return lines.filter(Boolean).join('\n');
 }
 
+/**
+ * Shares the Family Clean Air Plan via Web Share API or copies it to clipboard.
+ * @param {object} plan
+ * @param {object} state
+ * @param {Function} showToast
+ * @returns {Promise<void>}
+ */
 export async function shareOrCopyPlan(plan, state, showToast) {
   const summary = buildShareSummary(plan, state);
   if (navigator.share) {
@@ -31,7 +40,7 @@ export async function shareOrCopyPlan(plan, state, showToast) {
       });
       return;
     } catch {
-      // Fall back to clipboard copy if user cancelled or share failed
+      // Fall back to clipboard copy if share sheet is dismissed
     }
   }
 

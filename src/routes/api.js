@@ -8,13 +8,18 @@ const {
   ALLOWED_HOUSEHOLD_MEMBERS,
   ALLOWED_LANGUAGES,
   AQI_CATEGORIES,
+  DEFAULT_OUTDOOR_HOURS,
+  HTTP_STATUS,
   MAX_CHAT_TURNS,
   SIMULATOR_ACTIONS,
+  VALIDATION_LIMITS,
 } = require('../config/constants');
+const { loadAndValidateEnv } = require('../config/env');
 const { evaluateAqiStatus } = require('../services/aqiService');
 const { generateCleanAirPlan, generateFollowUpReply } = require('../services/geminiService');
 const { calculateExposureImpact } = require('../services/impactService');
 const { fetchLiveAqi, searchLocations } = require('../services/openMeteoService');
+const { AppError, asyncHandler } = require('../utils/errors');
 const {
   validateChatRequest,
   validateCoordinates,
@@ -22,8 +27,19 @@ const {
   validatePlanRequest,
 } = require('../utils/validation');
 
+/**
+ * Creates the Express API router with optional service overrides for testing.
+ * @param {object} [deps={}]
+ * @param {Function} [deps.searchLocations]
+ * @param {Function} [deps.fetchLiveAqi]
+ * @param {Function} [deps.generateCleanAirPlan]
+ * @param {Function} [deps.generateFollowUpReply]
+ * @param {object} [deps.envConfig]
+ * @returns {express.Router}
+ */
 function createApiRouter(deps = {}) {
   const router = express.Router();
+  const envConfig = deps.envConfig || loadAndValidateEnv(process.env);
 
   const geocodeFn = deps.searchLocations || searchLocations;
   const liveAqiFn = deps.fetchLiveAqi || fetchLiveAqi;
@@ -31,21 +47,22 @@ function createApiRouter(deps = {}) {
   const chatFn = deps.generateFollowUpReply || generateFollowUpReply;
 
   const aiLimiter = rateLimit({
-    windowMs: Number(process.env.RATE_LIMIT_WINDOW_MS) || 60 * 1000,
-    max: Math.max(5, Math.min(30, Number(process.env.RATE_LIMIT_MAX_REQUESTS) || 15)),
+    windowMs: envConfig.rateLimitWindowMs,
+    max: envConfig.aiRateLimitMax,
     standardHeaders: true,
     legacyHeaders: false,
     validate: { xForwardedForHeader: false },
     message: {
       error: 'Too many AI requests right now. Please wait a minute and try again.',
+      code: 'RATE_LIMITED',
     },
   });
 
   router.get('/health', (_req, res) => {
-    const key = process.env.GEMINI_API_KEY;
+    const runtimeEnv = loadAndValidateEnv(process.env);
     res.json({
       status: 'ok',
-      geminiConfigured: Boolean(key && key !== 'your_gemini_api_key_here'),
+      geminiConfigured: runtimeEnv.isGeminiConfigured,
       timestamp: new Date().toISOString(),
     });
   });
@@ -64,60 +81,74 @@ function createApiRouter(deps = {}) {
     });
   });
 
-  router.get('/geocode', async (req, res, next) => {
-    try {
+  router.get(
+    '/geocode',
+    asyncHandler(async (req, res) => {
       const check = validateGeocodeQuery(req.query.q);
       if (!check.valid) {
-        return res.status(400).json({ error: check.error });
+        throw new AppError(HTTP_STATUS.BAD_REQUEST, check.error, { code: 'INVALID_QUERY' });
       }
       const data = await geocodeFn(check.query);
-      return res.json(data);
-    } catch (error) {
-      return next(error);
-    }
-  });
+      res.json(data);
+    })
+  );
 
-  router.get('/aqi', async (req, res, next) => {
-    try {
+  router.get(
+    '/aqi',
+    asyncHandler(async (req, res) => {
       const check = validateCoordinates(req.query.lat, req.query.lon);
       if (!check.valid) {
-        return res.status(400).json({ error: check.error });
+        throw new AppError(HTTP_STATUS.BAD_REQUEST, check.error, { code: 'INVALID_COORDINATES' });
       }
       const data = await liveAqiFn(check.lat, check.lon);
       if (data.fallbackRequired) {
-        return res.status(503).json(data);
+        return res.status(HTTP_STATUS.SERVICE_UNAVAILABLE).json({
+          ...data,
+          code: 'LIVE_AQI_UNAVAILABLE',
+        });
       }
       return res.json(data);
-    } catch (error) {
-      return next(error);
-    }
-  });
+    })
+  );
 
   router.post('/impact', (req, res) => {
     const aqi = Number(req.body?.aqi);
-    if (!Number.isFinite(aqi) || aqi < 0 || aqi > 999) {
-      return res.status(400).json({ error: 'Valid AQI (0–999) is required.' });
+    if (
+      !Number.isFinite(aqi) ||
+      aqi < VALIDATION_LIMITS.MIN_AQI ||
+      aqi > VALIDATION_LIMITS.MAX_AQI
+    ) {
+      throw new AppError(
+        HTTP_STATUS.BAD_REQUEST,
+        `Valid AQI (${VALIDATION_LIMITS.MIN_AQI}–${VALIDATION_LIMITS.MAX_AQI}) is required.`,
+        { code: 'INVALID_AQI' }
+      );
     }
+
     const pm25 =
       req.body?.pm25 !== undefined && req.body?.pm25 !== null ? Number(req.body.pm25) : null;
     const activeActions = Array.isArray(req.body?.activeActions) ? req.body.activeActions : [];
-    const outdoorHours = req.body?.outdoorHours !== undefined ? Number(req.body.outdoorHours) : 2;
+    const outdoorHours =
+      req.body?.outdoorHours !== undefined ? Number(req.body.outdoorHours) : DEFAULT_OUTDOOR_HOURS;
 
-    const result = calculateExposureImpact({
-      aqi,
-      pm25,
-      activeActions,
-      outdoorHours,
-    });
-    return res.json(result);
+    res.json(
+      calculateExposureImpact({
+        aqi,
+        pm25,
+        activeActions,
+        outdoorHours,
+      })
+    );
   });
 
-  router.post('/plan', aiLimiter, async (req, res, next) => {
-    try {
+  router.post(
+    '/plan',
+    aiLimiter,
+    asyncHandler(async (req, res) => {
       const validation = validatePlanRequest(req.body);
       if (!validation.valid) {
-        return res.status(400).json({
-          error: validation.errors.join(' '),
+        throw new AppError(HTTP_STATUS.BAD_REQUEST, validation.errors.join(' '), {
+          code: 'VALIDATION_ERROR',
           details: validation.errors,
         });
       }
@@ -131,22 +162,22 @@ function createApiRouter(deps = {}) {
         activeActions: [],
       });
 
-      return res.json({
+      res.json({
         plan,
         aqiStatus,
         baselineImpact,
       });
-    } catch (error) {
-      return next(error);
-    }
-  });
+    })
+  );
 
-  router.post('/chat', aiLimiter, async (req, res, next) => {
-    try {
+  router.post(
+    '/chat',
+    aiLimiter,
+    asyncHandler(async (req, res) => {
       const validation = validateChatRequest(req.body);
       if (!validation.valid) {
-        return res.status(400).json({
-          error: validation.errors.join(' '),
+        throw new AppError(HTTP_STATUS.BAD_REQUEST, validation.errors.join(' '), {
+          code: 'VALIDATION_ERROR',
           details: validation.errors,
         });
       }
@@ -155,14 +186,12 @@ function createApiRouter(deps = {}) {
       const aqiStatus = evaluateAqiStatus(chatData.context.aqi, chatData.context.householdMembers);
       const result = await chatFn(chatData, aqiStatus);
 
-      return res.json({
+      res.json({
         reply: result.reply,
         safeMode: aqiStatus.safeMode,
       });
-    } catch (error) {
-      return next(error);
-    }
-  });
+    })
+  );
 
   return router;
 }
